@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>My wish list · MBT Gift Exchange</title>
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⭐</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Limelight&family=Figtree:wght@400;500;600;700&family=DM+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="wrap">
+    <p class="eyebrow">MBT Christmas Party · Gift exchange</p>
+    <h1 id="hello">Claim your star</h1>
+    <p class="lede">Pick a Hollywood name and list what you'd love to get. Your gift giver will only see your Hollywood name and wish list, never your real name.</p>
+
+    <div class="tile" aria-hidden="true">
+      <div class="star-rim"></div>
+      <div class="star"></div>
+      <div class="star-name empty" id="starName">Your name here</div>
+      <div class="emblem">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#4a3510" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="9" width="18" height="12" rx="1"/><path d="M3 13h18M12 9v12"/>
+          <path d="M12 9c-1.5-3-5-4-5-1.5S10 9 12 9zM12 9c1.5-3 5-4 5-1.5S14 9 12 9z"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="budget"><span>Gift budget</span><strong>around ₱2,000</strong></div>
+
+    <form class="card" id="form" novalidate>
+      <div class="locked" id="lockedNote" hidden>The draw is done, so wish lists are locked. Check your email to see who you're buying for. 🎁</div>
+      <div class="errors" id="errors" role="alert"></div>
+
+      <div class="field">
+        <label for="alias">Hollywood name</label>
+        <input type="text" id="alias" maxlength="40" autocomplete="off" placeholder="e.g. Meryl Streepsie" required>
+        <p class="hint">Make it fun, but don't make it obvious it's you.</p>
+      </div>
+
+      <div class="field" style="margin-bottom:0">
+        <span class="label">Wish list <span style="font-weight:400;color:var(--muted)">(up to 5)</span></span>
+        <div id="wishes"></div>
+        <button type="button" class="add" id="addWish">+ Add another wish</button>
+      </div>
+
+      <button type="submit" class="primary" id="save" disabled>Loading…</button>
+      <p class="status" id="status" aria-live="polite"></p>
+    </form>
+
+    <p class="foot">You can come back with this same link and edit your entry until the draw. Lost it? <a href="./" style="color:#c9a24a">Get a new link</a>.</p>
+  </main>
+
+  <script src="api.js"></script>
+  <script>var BOOT = { token: hashParam('t') };</script>
+  <script>
+  (function () {
+    var MAX = 5;
+    var $ = function (id) { return document.getElementById(id); };
+    var wishesEl = $('wishes'), aliasEl = $('alias'), starName = $('starName');
+    var locked = false;
+
+    function fitStar() {
+      var v = aliasEl.value.trim();
+      starName.textContent = v || 'Your name here';
+      starName.classList.toggle('empty', !v);
+      var w = starName.parentNode.clientWidth || 320;
+      var base = w / 12.5;
+      var len = Math.max(v.length, 10);
+      // Allow two lines for longer names, so scale less aggressively.
+      starName.style.fontSize = Math.max(14, Math.min(base, base * 18 / len)) + 'px';
+    }
+
+    function addRow(item, link) {
+      var row = document.createElement('div');
+      row.className = 'wish';
+      row.innerHTML =
+        '<div class="inputs">' +
+          '<input type="text" class="w-item" maxlength="120" placeholder="What would you like?" aria-label="Wish item">' +
+          '<input type="url" class="w-link" maxlength="500" placeholder="Shopee/Lazada link (optional)" aria-label="Link for this wish (optional)">' +
+        '</div>' +
+        '<button type="button" class="icon-btn" aria-label="Remove this wish">×</button>';
+      row.querySelector('.w-item').value = item || '';
+      row.querySelector('.w-link').value = link || '';
+      row.querySelector('.icon-btn').onclick = function () {
+        row.remove();
+        if (!wishesEl.children.length) addRow();
+        sync();
+      };
+      wishesEl.appendChild(row);
+      sync();
+      return row;
+    }
+
+    function sync() {
+      var n = wishesEl.children.length;
+      $('addWish').disabled = locked || n >= MAX;
+      Array.prototype.forEach.call(wishesEl.querySelectorAll('input,button'), function (el) { el.disabled = locked; });
+    }
+
+    function collect() {
+      return Array.prototype.map.call(wishesEl.children, function (row) {
+        return { item: row.querySelector('.w-item').value, link: row.querySelector('.w-link').value };
+      });
+    }
+
+    function showErrors(list) {
+      $('errors').innerHTML = '';
+      (list || []).forEach(function (e) {
+        var p = document.createElement('div'); p.textContent = e; $('errors').appendChild(p);
+      });
+    }
+
+    function setSaved(submitted) {
+      $('save').textContent = submitted ? 'Update my wish list' : 'Save my wish list';
+    }
+
+    aliasEl.addEventListener('input', fitStar);
+    window.addEventListener('resize', fitStar);
+    $('addWish').onclick = function () { addRow().querySelector('.w-item').focus(); };
+
+    $('form').onsubmit = function (ev) {
+      ev.preventDefault();
+      if (locked) return;
+      showErrors([]);
+      $('status').className = 'status';
+      $('status').textContent = 'Saving…';
+      $('save').disabled = true;
+      api('saveEntry', { token: BOOT.token, alias: aliasEl.value, wishes: collect() })
+        .then(function (r) {
+          $('save').disabled = false;
+          if (!r.ok) { showErrors(r.errors); $('status').textContent = ''; return; }
+          aliasEl.value = r.alias; fitStar();
+          $('status').className = 'status ok';
+          $('status').textContent = 'Saved. Your gift giver will see this after the draw.';
+          setSaved(true);
+        }, function (err) {
+          $('save').disabled = false;
+          $('status').textContent = '';
+          showErrors([err.message]);
+        });
+    };
+
+    if (!BOOT.token) { location.replace('./'); return; }
+    api('getMyEntry', { token: BOOT.token })
+      .then(function (me) {
+        $('hello').textContent = 'Hi ' + me.firstName + ', claim your star';
+        aliasEl.value = me.alias || '';
+        (me.wishes.length ? me.wishes : [{}]).forEach(function (w) { addRow(w.item, w.link); });
+        locked = me.locked;
+        aliasEl.disabled = locked;
+        $('lockedNote').hidden = !locked;
+        $('save').disabled = locked;
+        setSaved(!!me.submittedAt);
+        if (me.submittedAt && !locked) {
+          $('status').className = 'status ok';
+          $('status').textContent = "You're all set. Edit anytime before the draw.";
+        }
+        sync(); fitStar();
+      }, function (err) {
+        showErrors([err.message]);
+        $('save').textContent = 'Unavailable';
+      });
+
+    fitStar();
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Organizer · MBT Gift Exchange</title>
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⭐</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Limelight&family=Figtree:wght@400;500;600;700&family=DM+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <main class="wrap">
+    <p class="eyebrow">MBT Christmas Party · Organizer</p>
+    <p class="count" id="count">–</p>
+    <p class="lede" id="countLabel" style="margin-bottom:0">Loading…</p>
+    <div class="stars" id="stars" aria-hidden="true"></div>
+
+    <section class="card">
+      <div class="errors" id="errors" role="alert"></div>
+      <ul class="people" id="people"></ul>
+      <div class="actions">
+        <button class="secondary" id="inviteAll" disabled>Email invite links to everyone</button>
+        <button class="secondary" id="invitePending" disabled>Remind people who haven't submitted</button>
+        <button class="primary" id="draw" disabled>Run the draw &amp; email everyone</button>
+      </div>
+      <p class="status" id="status" aria-live="polite"></p>
+      <p class="note">This page shows names and submission status only. Hollywood names, wish lists and pairings are never shown here, and pairings are not saved anywhere.</p>
+    </section>
+  </main>
+
+  <script src="api.js"></script>
+  <script>var BOOT = { adminToken: hashParam('k') };</script>
+  <script>
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+    var state = null;
+
+    function err(e) { $('errors').textContent = e ? (e.message || String(e)) : ''; }
+    function busy(msg) { $('status').className = 'status'; $('status').textContent = msg; ['inviteAll','invitePending','draw'].forEach(function (id) { $(id).disabled = true; }); }
+
+    function render(s) {
+      state = s;
+      var total = s.people.length;
+      var done = s.people.filter(function (p) { return p.submitted; }).length;
+      $('count').textContent = done + ' / ' + total;
+      $('countLabel').textContent = s.drawDoneAt
+        ? 'The draw is done and everyone has been emailed their recipient.'
+        : (done === total ? 'Everyone has submitted. You can run the draw.' : 'stars claimed. The draw unlocks when everyone has submitted.');
+      $('stars').innerHTML = s.people.map(function (p) { return '<i class="' + (p.submitted ? 'on' : '') + '"></i>'; }).join('');
+      $('people').innerHTML = '';
+      s.people.forEach(function (p) {
+        var li = document.createElement('li');
+        var name = document.createElement('span'); name.textContent = p.name;
+        var tag = document.createElement('span');
+        tag.className = 'tag ' + (p.submitted ? 'done' : 'wait');
+        tag.textContent = p.submitted ? 'Submitted' : (p.invited ? 'Invited' : 'Not invited');
+        li.appendChild(name); li.appendChild(tag);
+        $('people').appendChild(li);
+      });
+      var drawn = !!s.drawDoneAt;
+      $('inviteAll').disabled = drawn;
+      $('invitePending').disabled = drawn || done === total;
+      $('draw').disabled = drawn || done !== total;
+      $('draw').textContent = drawn ? 'Draw complete ✓' : 'Run the draw & email everyone';
+    }
+
+    function load() {
+      api('adminStatus', { adminToken: BOOT.adminToken }).then(render, err);
+    }
+
+    function invite(onlyPending) {
+      var who = onlyPending ? 'everyone who hasn\'t submitted yet' : 'all ' + state.people.length + ' participants';
+      if (!confirm('Email personal invite links to ' + who + '?')) return;
+      err(); busy('Sending invites…');
+      api('adminSendInvites', { adminToken: BOOT.adminToken, onlyPending: onlyPending })
+        .then(function (r) {
+          $('status').className = 'status ok';
+          $('status').textContent = 'Sent ' + r.sent + ' invite email(s).' + (r.failed && r.failed.length ? ' Failed: ' + r.failed.join(', ') + '.' : '');
+          load();
+        }, function (e) { err(e); $('status').textContent = ''; load(); });
+    }
+
+    $('inviteAll').onclick = function () { invite(false); };
+    $('invitePending').onclick = function () { invite(true); };
+    $('draw').onclick = function () {
+      if (!confirm('Run the draw now? Each person will be emailed their recipient\'s Hollywood name and wish list. Wish lists lock, and this can only be done once.')) return;
+      err(); busy('Drawing names and sending emails…');
+      api('adminRunDraw', { adminToken: BOOT.adminToken })
+        .then(function (r) { $('status').className = 'status ok'; $('status').textContent = 'Done! ' + r.sent + ' emails sent. 🎄'; load(); },
+              function (e) { err(e); $('status').textContent = ''; load(); });
+    };
+
+    load();
+  })();
+  </script>
+</body>
+</html>

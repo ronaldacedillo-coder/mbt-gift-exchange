@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>MBT Gift Exchange</title>
+  <meta name="description" content="MBT Christmas Party gift exchange: pick a Hollywood name and share your wish list.">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⭐</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Limelight&family=Figtree:wght@400;500;600;700&family=DM+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="wrap">
+    <p class="eyebrow">MBT Christmas Party · Gift exchange</p>
+    <h1>Get your wish-list link</h1>
+    <p class="lede">Enter your work email and we'll send you a private link. Use it to pick a Hollywood name and list what you'd love to get. Your gift giver only sees your Hollywood name and wish list.</p>
+
+    <div class="budget"><span>Gift budget</span><strong>around ₱2,000</strong></div>
+
+    <form class="card" id="form" novalidate>
+      <div class="errors" id="errors" role="alert"></div>
+      <div class="field">
+        <label for="email">Work email</label>
+        <input type="text" inputmode="email" id="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="firstname.lastname@cmip.com.ph" required>
+      </div>
+      <button type="submit" class="primary" id="send">Email me my link</button>
+      <p class="status" id="status" aria-live="polite"></p>
+    </form>
+
+    <p class="foot">Already have your link? Search your inbox for "MBT Christmas Party". The email comes from mbt.cmip@gmail.com.</p>
+  </main>
+
+  <script src="api.js"></script>
+  <script>
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+    $('form').onsubmit = function (ev) {
+      ev.preventDefault();
+      $('errors').textContent = '';
+      $('status').className = 'status';
+      $('status').textContent = 'Sending…';
+      $('send').disabled = true;
+      api('requestLink', { email: $('email').value })
+        .then(function () {
+          $('status').className = 'status ok';
+          $('status').textContent = 'If that email is on the MBT list, your link is on its way. Check your inbox (and spam) in a minute.';
+        })
+        .catch(function (e) { $('status').textContent = ''; $('errors').textContent = e.message; })
+        .then(function () { $('send').disabled = false; });
+    };
+  })();
+  </script>
+</body>
+</html>

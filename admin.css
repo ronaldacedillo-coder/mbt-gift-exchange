@@ -1,0 +1,15 @@
+.count { font: 400 44px/1 'Limelight', serif; color: var(--brass); margin: 0 0 4px; }
+    .stars { display: flex; flex-wrap: wrap; gap: 4px; margin: 14px 0 24px; }
+    .stars i {
+      width: 16px; height: 16px; display: block; background: #2f5a4f;
+      clip-path: polygon(50% 0%, 61.8% 35.4%, 98% 35.4%, 68.6% 57.3%, 79.4% 91.6%, 50% 70.8%, 20.6% 91.6%, 31.4% 57.3%, 2% 35.4%, 38.2% 35.4%);
+    }
+    .stars i.on { background: var(--coral); }
+    .people { list-style: none; margin: 0 0 20px; padding: 0; }
+    .people li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); font-size: 15px; }
+    .people li:first-child { border-top: 0; }
+    .tag { font: 500 11px/1 'DM Mono', monospace; letter-spacing: .08em; text-transform: uppercase; padding: 6px 9px; border-radius: 999px; white-space: nowrap; }
+    .tag.done { background: #d6efe3; color: #1f6b4f; }
+    .tag.wait { background: #eee7d6; color: #6a5317; }
+    .actions { display: grid; gap: 10px; }
+    .note { font-size: 13px; color: var(--muted); margin: 14px 0 0; }
