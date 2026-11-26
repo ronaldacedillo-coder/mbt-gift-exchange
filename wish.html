@@ -16,7 +16,7 @@
   <main class="wrap">
     <p class="eyebrow">MBT Christmas Party · Gift exchange</p>
     <h1 id="hello">Claim your star</h1>
-    <p class="lede">Pick a Hollywood name and list what you'd love to get. Your gift giver will only see your Hollywood name and wish list, never your real name.</p>
+    <p class="lede" id="lede">Pick a Hollywood name and list what you'd love to get. Your gift giver will only see your Hollywood name and wish list, never your real name.</p>
 
     <div class="tile" aria-hidden="true">
       <div class="star-rim"></div>
@@ -32,8 +32,15 @@
 
     <div class="budget"><span>Gift budget</span><strong>around ₱2,000</strong></div>
 
+    <section class="card reveal" id="reveal" hidden>
+      <span class="label">Their wish list</span>
+      <ol id="theirWishes"></ol>
+      <p class="hint">Keep it a secret! Only you can see this page.</p>
+    </section>
+
     <form class="card" id="form" novalidate>
-      <div class="locked" id="lockedNote" hidden>The draw is done, so wish lists are locked. Check your email to see who you're buying for. 🎁</div>
+      <div class="locked" id="lockedNote" hidden>The draw is done, so wish lists are locked. 🎁</div>
+      <p class="label" id="ownTitle" hidden>Your own entry</p>
       <div class="errors" id="errors" role="alert"></div>
 
       <div class="field">
@@ -52,7 +59,7 @@
       <p class="status" id="status" aria-live="polite"></p>
     </form>
 
-    <p class="foot">You can come back with this same link and edit your entry until the draw. Lost it? <a href="./" style="color:#c9a24a">Get a new link</a>.</p>
+    <p class="foot">Come back anytime from the shared link with your name and PIN. Not you? <a href="./" id="signout" style="color:#c9a24a">Switch person</a>.</p>
   </main>
 
   <script src="api.js"></script>
@@ -64,8 +71,9 @@
     var wishesEl = $('wishes'), aliasEl = $('alias'), starName = $('starName');
     var locked = false;
 
+    var starOverride = '';
     function fitStar() {
-      var v = aliasEl.value.trim();
+      var v = starOverride || aliasEl.value.trim();
       starName.textContent = v || 'Your name here';
       starName.classList.toggle('empty', !v);
       var w = starName.parentNode.clientWidth || 320;
@@ -145,6 +153,31 @@
         });
     };
 
+    $('signout').onclick = function () { try { localStorage.removeItem('mbt-token'); localStorage.removeItem('mbt-name'); } catch (e) {} };
+
+    function showRecipient(r) {
+      starOverride = r.alias;
+      $('hello').textContent = "You're buying for…";
+      $('lede').textContent = 'The draw is done! This is your gift exchange recipient. You only know their Hollywood name, so shop from their wish list below.';
+      var ol = $('theirWishes');
+      ol.innerHTML = '';
+      (r.wishes || []).forEach(function (w) {
+        var li = document.createElement('li');
+        li.textContent = w.item;
+        if (w.link) {
+          var a = document.createElement('a');
+          a.href = w.link; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'link';
+          li.appendChild(document.createTextNode(' ('));
+          li.appendChild(a);
+          li.appendChild(document.createTextNode(')'));
+        }
+        ol.appendChild(li);
+      });
+      $('reveal').hidden = false;
+      $('ownTitle').hidden = false;
+      $('lockedNote').hidden = true;
+    }
+
     if (!BOOT.token) { location.replace('./'); return; }
     api('getMyEntry', { token: BOOT.token })
       .then(function (me) {
@@ -160,10 +193,12 @@
           $('status').className = 'status ok';
           $('status').textContent = "You're all set. Edit anytime before the draw.";
         }
+        if (me.recipient) showRecipient(me.recipient);
         sync(); fitStar();
       }, function (err) {
         showErrors([err.message]);
         $('save').textContent = 'Unavailable';
+        try { localStorage.removeItem('mbt-token'); } catch (e) {}
       });
 
     fitStar();

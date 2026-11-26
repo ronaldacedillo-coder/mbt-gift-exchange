@@ -13,3 +13,10 @@
     .tag.wait { background: #eee7d6; color: #6a5317; }
     .actions { display: grid; gap: 10px; }
     .note { font-size: 13px; color: var(--muted); margin: 14px 0 0; }
+.share { margin-bottom: 18px; }
+.btn-link { display: flex; align-items: center; justify-content: center; text-decoration: none; background: #7360f2; }
+.btn-link:hover { background: #5e4bd8 !important; }
+.right { display: flex; align-items: center; gap: 8px; }
+.tag.idle { background: #e6ecea; color: #5f716b; }
+.mini { border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 999px; padding: 6px 10px; font: 600 12px 'Figtree', sans-serif; cursor: pointer; min-height: 32px; }
+.mini:hover { border-color: var(--danger); color: var(--danger); }

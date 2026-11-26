@@ -11,45 +11,114 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Limelight&family=Figtree:wght@400;500;600;700&family=DM+Mono:wght@500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+  <style>
+    select {
+      width: 100%; font: inherit; color: var(--ink); background: #fff; min-height: 44px;
+      border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+    }
+    select:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
+    .pin { letter-spacing: .5em; font-family: 'DM Mono', monospace; font-size: 20px; text-align: center; }
+    .resume { display: block; text-align: center; margin: 0 0 18px; padding: 12px; border-radius: 999px;
+      border: 1px solid rgba(201,162,74,.6); color: var(--frost); text-decoration: none; font-weight: 600; }
+  </style>
 </head>
 <body>
   <main class="wrap">
     <p class="eyebrow">MBT Christmas Party · Gift exchange</p>
-    <h1>Get your wish-list link</h1>
-    <p class="lede">Enter your work email and we'll send you a private link. Use it to pick a Hollywood name and list what you'd love to get. Your gift giver only sees your Hollywood name and wish list.</p>
+    <h1>Claim your star</h1>
+    <p class="lede">Pick your name and a 4-digit PIN. Then choose a Hollywood name and list what you'd love to get. Your gift giver only sees your Hollywood name and wish list.</p>
 
     <div class="budget"><span>Gift budget</span><strong>around ₱2,000</strong></div>
+
+    <a class="resume" id="resume" href="#" hidden></a>
 
     <form class="card" id="form" novalidate>
       <div class="errors" id="errors" role="alert"></div>
       <div class="field">
-        <label for="email">Work email</label>
-        <input type="text" inputmode="email" id="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="firstname.lastname@cmip.com.ph" required>
+        <label for="who">Your name</label>
+        <select id="who" required><option value="">Loading names…</option></select>
       </div>
-      <button type="submit" class="primary" id="send">Email me my link</button>
+      <div class="field" id="pinField" hidden>
+        <label for="pin" id="pinLabel">Your PIN</label>
+        <input type="password" id="pin" class="pin" inputmode="numeric" pattern="\d{4}" maxlength="4" autocomplete="off" placeholder="••••">
+        <p class="hint" id="pinHint"></p>
+      </div>
+      <div class="field" id="pin2Field" hidden>
+        <label for="pin2">Type your new PIN again</label>
+        <input type="password" id="pin2" class="pin" inputmode="numeric" pattern="\d{4}" maxlength="4" autocomplete="off" placeholder="••••">
+      </div>
+      <button type="submit" class="primary" id="go" disabled>Continue</button>
       <p class="status" id="status" aria-live="polite"></p>
     </form>
 
-    <p class="foot">Already have your link? Search your inbox for "MBT Christmas Party". The email comes from mbt.cmip@gmail.com.</p>
+    <p class="foot">Forgot your PIN? Ask the organizer to reset it.</p>
   </main>
 
   <script src="api.js"></script>
   <script>
   (function () {
     var $ = function (id) { return document.getElementById(id); };
+    var people = [];
+    function store(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
+    function read(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+
+    // Quick return for people who already signed in on this phone.
+    var saved = read('mbt-token'), savedName = read('mbt-name');
+    if (saved && savedName) {
+      $('resume').hidden = false;
+      $('resume').textContent = 'Continue as ' + savedName + ' →';
+      $('resume').href = 'wish.html#t=' + saved;
+    }
+
+    function selected() {
+      var id = Number($('who').value);
+      return people.filter(function (p) { return p.id === id; })[0];
+    }
+
+    function update() {
+      var p = selected();
+      $('errors').textContent = '';
+      $('pinField').hidden = !p;
+      $('pin2Field').hidden = !p || p.claimed;
+      $('go').disabled = !p;
+      if (!p) return;
+      $('pinLabel').textContent = p.claimed ? 'Your PIN' : 'Create a 4-digit PIN';
+      $('pinHint').textContent = p.claimed
+        ? 'Enter the PIN you created the first time.'
+        : "You'll use this PIN to come back and, after the draw, to see who you're buying for.";
+      $('pin').value = ''; $('pin2').value = '';
+    }
+
+    $('who').addEventListener('change', update);
+    ['pin', 'pin2'].forEach(function (id) {
+      $(id).addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 4); });
+    });
+
+    api('listNames').then(function (r) {
+      people = r.people;
+      $('who').innerHTML = '<option value="">Choose your name…</option>' + people.map(function (p) {
+        var o = document.createElement('option');
+        o.value = p.id; o.textContent = p.name;
+        return o.outerHTML;
+      }).join('');
+    }, function (e) { $('errors').textContent = e.message; });
+
     $('form').onsubmit = function (ev) {
       ev.preventDefault();
+      var p = selected();
+      if (!p) return;
+      var pin = $('pin').value;
+      if (!/^\d{4}$/.test(pin)) { $('errors').textContent = 'Your PIN must be exactly 4 digits.'; return; }
+      if (!p.claimed && pin !== $('pin2').value) { $('errors').textContent = "The two PINs don't match. Try again."; return; }
       $('errors').textContent = '';
-      $('status').className = 'status';
-      $('status').textContent = 'Sending…';
-      $('send').disabled = true;
-      api('requestLink', { email: $('email').value })
-        .then(function () {
-          $('status').className = 'status ok';
-          $('status').textContent = 'If that email is on the MBT list, your link is on its way. Check your inbox (and spam) in a minute.';
-        })
-        .catch(function (e) { $('status').textContent = ''; $('errors').textContent = e.message; })
-        .then(function () { $('send').disabled = false; });
+      $('status').className = 'status'; $('status').textContent = 'Checking…';
+      $('go').disabled = true;
+      api('enter', { id: p.id, pin: pin }).then(function (r) {
+        store('mbt-token', r.token); store('mbt-name', p.name.split(' ')[0]);
+        location.href = 'wish.html#t=' + r.token;
+      }, function (e) {
+        $('status').textContent = ''; $('errors').textContent = e.message; $('go').disabled = false;
+      });
     };
   })();
   </script>

@@ -20,16 +20,23 @@
     <p class="lede" id="countLabel" style="margin-bottom:0">Loading…</p>
     <div class="stars" id="stars" aria-hidden="true"></div>
 
+    <section class="card share">
+      <span class="label">Share in the MBT Viber group</span>
+      <p class="hint" id="shareText" style="margin:0 0 12px"></p>
+      <div class="actions">
+        <a class="primary btn-link" id="viber" href="#">Share on Viber</a>
+        <button class="secondary" id="copy">Copy message</button>
+      </div>
+    </section>
+
     <section class="card">
       <div class="errors" id="errors" role="alert"></div>
       <ul class="people" id="people"></ul>
       <div class="actions">
-        <button class="secondary" id="inviteAll" disabled>Email invite links to everyone</button>
-        <button class="secondary" id="invitePending" disabled>Remind people who haven't submitted</button>
-        <button class="primary" id="draw" disabled>Run the draw &amp; email everyone</button>
+        <button class="primary" id="draw" disabled>Run the draw</button>
       </div>
       <p class="status" id="status" aria-live="polite"></p>
-      <p class="note">This page shows names and submission status only. Hollywood names, wish lists and pairings are never shown here, and pairings are not saved anywhere.</p>
+      <p class="note">This page shows names and progress only. Hollywood names, wish lists and who drew whom are never shown here. After the draw, each person sees their own recipient on their page.</p>
     </section>
   </main>
 
@@ -38,63 +45,81 @@
   <script>
   (function () {
     var $ = function (id) { return document.getElementById(id); };
-    var state = null;
+    var SITE = location.href.replace(/admin\.html.*$/, '');
+    var drawn = false;
 
     function err(e) { $('errors').textContent = e ? (e.message || String(e)) : ''; }
-    function busy(msg) { $('status').className = 'status'; $('status').textContent = msg; ['inviteAll','invitePending','draw'].forEach(function (id) { $(id).disabled = true; }); }
+
+    function shareMessage() {
+      return drawn
+        ? '🎄 The MBT gift exchange draw is done! Open ' + SITE + ' , enter your name and PIN, and see who you\'re buying for. Budget: around ₱2,000. Keep it secret! 🤫'
+        : '🎁 MBT Christmas Party gift exchange! Open ' + SITE + ' , pick your name, create a 4-digit PIN, then choose a Hollywood name and add your wish list. Budget: around ₱2,000.';
+    }
+
+    function refreshShare() {
+      var msg = shareMessage();
+      $('shareText').textContent = msg;
+      $('viber').href = 'viber://forward?text=' + encodeURIComponent(msg);
+    }
+
+    $('copy').onclick = function () {
+      var msg = shareMessage();
+      var done = function () { $('copy').textContent = 'Copied ✓'; setTimeout(function () { $('copy').textContent = 'Copy message'; }, 2000); };
+      if (navigator.clipboard) navigator.clipboard.writeText(msg).then(done, function () { prompt('Copy this message:', msg); });
+      else prompt('Copy this message:', msg);
+    };
+
+    function tagFor(p) {
+      if (p.submitted) return ['done', 'Submitted'];
+      if (p.claimed) return ['wait', 'PIN set'];
+      return ['idle', 'Not started'];
+    }
 
     function render(s) {
-      state = s;
+      drawn = !!s.drawDoneAt;
       var total = s.people.length;
       var done = s.people.filter(function (p) { return p.submitted; }).length;
       $('count').textContent = done + ' / ' + total;
-      $('countLabel').textContent = s.drawDoneAt
-        ? 'The draw is done and everyone has been emailed their recipient.'
+      $('countLabel').textContent = drawn
+        ? 'The draw is done. Share the message above so everyone checks their page.'
         : (done === total ? 'Everyone has submitted. You can run the draw.' : 'stars claimed. The draw unlocks when everyone has submitted.');
       $('stars').innerHTML = s.people.map(function (p) { return '<i class="' + (p.submitted ? 'on' : '') + '"></i>'; }).join('');
       $('people').innerHTML = '';
       s.people.forEach(function (p) {
         var li = document.createElement('li');
         var name = document.createElement('span'); name.textContent = p.name;
-        var tag = document.createElement('span');
-        tag.className = 'tag ' + (p.submitted ? 'done' : 'wait');
-        tag.textContent = p.submitted ? 'Submitted' : (p.invited ? 'Invited' : 'Not invited');
-        li.appendChild(name); li.appendChild(tag);
+        var right = document.createElement('span'); right.className = 'right';
+        var t = tagFor(p);
+        var tag = document.createElement('span'); tag.className = 'tag ' + t[0]; tag.textContent = t[1];
+        right.appendChild(tag);
+        if (p.claimed && !drawn) {
+          var b = document.createElement('button');
+          b.className = 'mini'; b.textContent = 'Reset PIN';
+          b.onclick = function () {
+            if (!confirm('Reset the PIN for ' + p.name + '? They will create a new PIN next time. Their wish list stays.')) return;
+            api('adminResetPin', { adminToken: BOOT.adminToken, id: p.id }).then(load, err);
+          };
+          right.appendChild(b);
+        }
+        li.appendChild(name); li.appendChild(right);
         $('people').appendChild(li);
       });
-      var drawn = !!s.drawDoneAt;
-      $('inviteAll').disabled = drawn;
-      $('invitePending').disabled = drawn || done === total;
       $('draw').disabled = drawn || done !== total;
-      $('draw').textContent = drawn ? 'Draw complete ✓' : 'Run the draw & email everyone';
+      $('draw').textContent = drawn ? 'Draw complete ✓' : 'Run the draw';
+      refreshShare();
     }
 
-    function load() {
-      api('adminStatus', { adminToken: BOOT.adminToken }).then(render, err);
-    }
+    function load() { api('adminStatus', { adminToken: BOOT.adminToken }).then(render, err); }
 
-    function invite(onlyPending) {
-      var who = onlyPending ? 'everyone who hasn\'t submitted yet' : 'all ' + state.people.length + ' participants';
-      if (!confirm('Email personal invite links to ' + who + '?')) return;
-      err(); busy('Sending invites…');
-      api('adminSendInvites', { adminToken: BOOT.adminToken, onlyPending: onlyPending })
-        .then(function (r) {
-          $('status').className = 'status ok';
-          $('status').textContent = 'Sent ' + r.sent + ' invite email(s).' + (r.failed && r.failed.length ? ' Failed: ' + r.failed.join(', ') + '.' : '');
-          load();
-        }, function (e) { err(e); $('status').textContent = ''; load(); });
-    }
-
-    $('inviteAll').onclick = function () { invite(false); };
-    $('invitePending').onclick = function () { invite(true); };
     $('draw').onclick = function () {
-      if (!confirm('Run the draw now? Each person will be emailed their recipient\'s Hollywood name and wish list. Wish lists lock, and this can only be done once.')) return;
-      err(); busy('Drawing names and sending emails…');
+      if (!confirm('Run the draw now? Wish lists lock, and this can only be done once.')) return;
+      err(); $('status').className = 'status'; $('status').textContent = 'Drawing names…'; $('draw').disabled = true;
       api('adminRunDraw', { adminToken: BOOT.adminToken })
-        .then(function (r) { $('status').className = 'status ok'; $('status').textContent = 'Done! ' + r.sent + ' emails sent. 🎄'; load(); },
+        .then(function () { $('status').className = 'status ok'; $('status').textContent = 'Done! Now share the message above in Viber. 🎄'; load(); },
               function (e) { err(e); $('status').textContent = ''; load(); });
     };
 
+    refreshShare();
     load();
   })();
   </script>
