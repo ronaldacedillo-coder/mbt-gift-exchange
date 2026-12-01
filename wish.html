@@ -70,6 +70,7 @@
     var $ = function (id) { return document.getElementById(id); };
     var wishesEl = $('wishes'), aliasEl = $('alias'), starName = $('starName');
     var locked = false;
+    var savedMsg = 'Saved. Your gift giver will see this after the draw.';
 
     var starOverride = '';
     function fitStar() {
@@ -144,7 +145,7 @@
           if (!r.ok) { showErrors(r.errors); $('status').textContent = ''; return; }
           aliasEl.value = r.alias; fitStar();
           $('status').className = 'status ok';
-          $('status').textContent = 'Saved. Your gift giver will see this after the draw.';
+          $('status').textContent = savedMsg;
           setSaved(true);
         }, function (err) {
           $('save').disabled = false;
@@ -185,7 +186,8 @@
         aliasEl.value = me.alias || '';
         (me.wishes.length ? me.wishes : [{}]).forEach(function (w) { addRow(w.item, w.link); });
         locked = me.locked;
-        aliasEl.disabled = locked;
+        aliasEl.disabled = locked || !!me.aliasLocked;
+        if (!locked && me.recipient) savedMsg = 'Saved. Your gift giver now sees your updated wish list.';
         $('lockedNote').hidden = !locked;
         $('save').disabled = locked;
         setSaved(!!me.submittedAt);
